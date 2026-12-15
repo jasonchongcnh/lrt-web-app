@@ -3,12 +3,13 @@ import { X, ZoomIn, ZoomOut, Maximize } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { useLanguage } from './language';
 import { ImageContext } from './image';
+import { clampImageTransform } from '../lib/imageTransform';
 
 const imageLabels = {
-  en: { close: 'Close image', zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset zoom' },
-  zh: { close: '關閉圖片', zoomIn: '放大', zoomOut: '縮小', reset: '重設縮放' },
-  'zh-CN': { close: '关闭图片', zoomIn: '放大', zoomOut: '缩小', reset: '重置缩放' },
-  pt: { close: 'Fechar imagem', zoomIn: 'Ampliar', zoomOut: 'Reduzir', reset: 'Repor ampliação' },
+  en: { close: 'Close image', zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset zoom', failed: 'Unable to load this image.', retry: 'Try again' },
+  zh: { close: '關閉圖片', zoomIn: '放大', zoomOut: '縮小', reset: '重設縮放', failed: '無法載入圖片。', retry: '重試' },
+  'zh-CN': { close: '关闭图片', zoomIn: '放大', zoomOut: '缩小', reset: '重置缩放', failed: '无法加载图片。', retry: '重试' },
+  pt: { close: 'Fechar imagem', zoomIn: 'Ampliar', zoomOut: 'Reduzir', reset: 'Repor ampliação', failed: 'Não foi possível carregar a imagem.', retry: 'Tentar novamente' },
 };
 const initialTransform = { scale: 1, x: 0, y: 0 };
 const clampScale = (scale) => Math.min(5, Math.max(1, scale));
@@ -27,7 +28,24 @@ function ZoomableImage({ src, alt, labels, onClose }) {
   const gestureRef = useRef(null);
   const lastTapRef = useRef(0);
 
+  const [imageFailed, setImageFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const clamp = useCallback((next) => clampImageTransform(next,
+    { width: containerRef.current?.clientWidth ?? 0, height: containerRef.current?.clientHeight ?? 0 },
+    { width: imageRef.current?.clientWidth ?? 0, height: imageRef.current?.clientHeight ?? 0 }), []);
+  const updateTransform = useCallback((update) => setTransform(previous => clamp(update(previous))), [clamp]);
   const resetZoom = () => setTransform(initialTransform);
+
+  useEffect(() => {
+    const resize = () => setTransform(previous => {
+      const next = clamp(previous);
+      return next.scale === previous.scale && next.x === previous.x && next.y === previous.y ? previous : next;
+    });
+    const observer = new ResizeObserver(resize);
+    observer.observe(containerRef.current);
+    if (imageRef.current) observer.observe(imageRef.current);
+    return () => observer.disconnect();
+  }, [clamp, retry, imageFailed]);
 
   // React's delegated wheel handler may be passive. Register on the viewer so
   // preventing page zoom/scroll works consistently on trackpads and mice.
@@ -35,13 +53,14 @@ function ZoomableImage({ src, alt, labels, onClose }) {
     const container = containerRef.current;
     const onWheel = (event) => {
       event.preventDefault();
-      setTransform((previous) => zoomBy(previous, event.deltaY > 0 ? 0.9 : 1.1));
+      if (event.deltaY !== 0) updateTransform(previous => zoomBy(previous, event.deltaY > 0 ? 0.9 : 1.1));
     };
     container.addEventListener('wheel', onWheel, { passive: false });
     return () => container.removeEventListener('wheel', onWheel);
-  }, []);
+  }, [updateTransform]);
 
   const handlePointerDown = (event) => {
+    if (!imageRef.current?.naturalWidth) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const point = { x: event.clientX, y: event.clientY };
     pointersRef.current.set(event.pointerId, point);
@@ -70,13 +89,13 @@ function ZoomableImage({ src, alt, labels, onClose }) {
       // distance rather than allowing a zero division to poison the transform.
       if (distance > 0 && pinchDistanceRef.current > 0) {
         const ratio = distance / pinchDistanceRef.current;
-        setTransform((previous) => zoomBy(previous, ratio));
+        updateTransform((previous) => zoomBy(previous, ratio));
       }
       pinchDistanceRef.current = distance;
     } else {
       const dx = point.x - previousPoint.x;
       const dy = point.y - previousPoint.y;
-      setTransform((previous) => previous.scale > 1
+      updateTransform((previous) => previous.scale > 1
         ? { ...previous, x: previous.x + dx, y: previous.y + dy }
         : previous);
     }
@@ -101,7 +120,7 @@ function ZoomableImage({ src, alt, labels, onClose }) {
       } else {
         const now = Date.now();
         if (lastTapRef.current > 0 && now - lastTapRef.current < 300) {
-          setTransform((previous) => previous.scale > 1 ? initialTransform : { scale: 2.5, x: 0, y: 0 });
+          updateTransform((previous) => previous.scale > 1 ? initialTransform : { scale: 2.5, x: 0, y: 0 });
           lastTapRef.current = 0;
         } else {
           lastTapRef.current = now;
@@ -121,24 +140,35 @@ function ZoomableImage({ src, alt, labels, onClose }) {
       onPointerMove={handlePointerMove}
       onPointerUp={(event) => finishPointer(event)}
       onPointerCancel={(event) => finishPointer(event, true)}
+      onLostPointerCapture={(event) => finishPointer(event, true)}
     >
-      <img
+      {imageFailed ? (
+        <div role="alert" className="text-white text-center p-6" onPointerDown={event => event.stopPropagation()}>
+          <p>{labels.failed}</p>
+          <Button type="button" variant="outline" className="mt-4 text-slate-900" onClick={() => {
+            resetZoom(); setImageFailed(false); setRetry(previous => previous + 1);
+          }}>{labels.retry}</Button>
+        </div>
+      ) : <img
+        key={retry}
         ref={imageRef}
         src={src}
         alt={alt}
         draggable={false}
+        onError={() => setImageFailed(true)}
         className="max-w-full max-h-full object-contain select-none pointer-events-none shadow-2xl"
         style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})` }}
-      />
+      />}
       <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-[10001]" onPointerDown={(event) => event.stopPropagation()}>
         <Button
           type="button"
           size="icon"
+          disabled={imageFailed}
           aria-label={labels.zoomIn}
           className="bg-black/50 text-white border-none rounded-full h-10 w-10 backdrop-blur-md"
           onClick={(event) => {
             event.stopPropagation();
-            setTransform((previous) => ({ ...previous, scale: clampScale(previous.scale + 0.5) }));
+            updateTransform((previous) => ({ ...previous, scale: clampScale(previous.scale + 0.5) }));
           }}
         >
           <ZoomIn className="w-5 h-5" />
@@ -146,11 +176,12 @@ function ZoomableImage({ src, alt, labels, onClose }) {
         <Button
           type="button"
           size="icon"
+          disabled={imageFailed}
           aria-label={labels.zoomOut}
           className="bg-black/50 text-white border-none rounded-full h-10 w-10 backdrop-blur-md"
           onClick={(event) => {
             event.stopPropagation();
-            setTransform((previous) => previous.scale <= 1.5 ? initialTransform : { ...previous, scale: previous.scale - 0.5 });
+            updateTransform((previous) => previous.scale <= 1.5 ? initialTransform : { ...previous, scale: previous.scale - 0.5 });
           }}
         >
           <ZoomOut className="w-5 h-5" />
@@ -158,6 +189,7 @@ function ZoomableImage({ src, alt, labels, onClose }) {
         <Button
           type="button"
           size="icon"
+          disabled={imageFailed}
           aria-label={labels.reset}
           className="bg-black/50 text-white border-none rounded-full h-10 w-10 backdrop-blur-md"
           onClick={(event) => { event.stopPropagation(); resetZoom(); }}
@@ -211,8 +243,10 @@ export const ImageProvider = ({ children }) => {
       }
     };
     document.addEventListener('keydown', handleKey);
+    window.addEventListener('popstate', closeImage);
     return () => {
       document.removeEventListener('keydown', handleKey);
+      window.removeEventListener('popstate', closeImage);
       document.body.style.overflow = previousOverflow;
       if (previousFocus?.isConnected && typeof previousFocus.focus === 'function') previousFocus.focus();
     };

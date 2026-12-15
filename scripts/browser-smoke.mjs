@@ -5,13 +5,16 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { getNextBarraArrivals } from '../src/lib/timetable.js';
+import { getNextBarraArrivals, getStationServiceHours } from '../src/lib/timetable.js';
 import { getStationArrivals } from '../src/lib/arrivals.js';
+import { stations } from '../src/lib/data.js';
 
 const binary = process.env.BROWSER_PATH || [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   '/usr/bin/google-chrome', '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
 ].find(existsSync);
 assert.ok(binary, 'Set BROWSER_PATH to an installed Chromium browser.');
 assert.ok(existsSync('dist/index.html'), 'Run npm run build first.');
@@ -74,7 +77,7 @@ try {
       return;
     }
     // Photo content is irrelevant to these interaction tests; use a small local image.
-    if (extname(filename) === '.jpg') filename = resolve('dist/logo.png');
+    if (extname(filename) === '.jpg' || (url.hostname === 'mlm.com.mo' && extname(filename) === '.png')) filename = resolve('dist/logo.png');
     if (!existsSync(filename) || !extname(filename)) filename = resolve('dist/index.html');
     cdp('Fetch.fulfillRequest', { requestId, responseCode: 200,
       responseHeaders: [{ name: 'Content-Type', value: contentTypes[extname(filename)] || 'application/octet-stream' }],
@@ -90,8 +93,9 @@ try {
     'const NativeDate=Date;window.Date=class extends NativeDate{constructor(...args){super(...(args.length?args:[window.__testNow]));}static now(){return window.__testNow;}};',
     "if(!localStorage.getItem('macao-lrt-language'))localStorage.setItem('macao-lrt-language','en');",
     'window.__alerts=[];window.alert=message=>window.__alerts.push(message);',
-    'window.__notifications=[];window.__permissionRequests=0;window.Notification=class {static permission="default";static requestPermission(){window.__permissionRequests++;this.permission="granted";return Promise.resolve("granted");}constructor(title,options){window.__notifications.push({title,...options});}};',
-    'window.__geoFail=false;window.__geoDelay=0;Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition(success,failure){setTimeout(()=>window.__geoFail?failure({code:1}):success({coords:{latitude:22.183645,longitude:113.529448,accuracy:10}}),window.__geoDelay);}}});',
+    'window.__notifications=[];window.__permissionRequests=0;window.Notification=class {static permission="default";static requestPermission(){window.__permissionRequests++;if(window.__permissionDelay)return new Promise(resolve=>{window.__resolvePermission=value=>{this.permission=value;resolve(value);};});this.permission="granted";return Promise.resolve("granted");}constructor(title,options){window.__notifications.push({title,...options});}};',
+    'window.__geoFail=false;window.__geoDelay=0;Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition(success,failure){setTimeout(()=>window.__geoFail?failure({code:1}):success({coords:window.__geoCoords||{latitude:22.183645,longitude:113.529448,accuracy:10}}),window.__geoDelay);}}});',
+    `window.__maps=[];window.L={map(){const map={center:null,zoom:15,markers:[],setView(center,zoom){this.center=center;this.zoom=zoom;return this;},getZoom(){return this.zoom;},remove(){this.removed=true;}};window.__maps.push(map);return map;},tileLayer(){return{addTo(){return this;}};},circleMarker(coords,options){return{addTo(map){map.markers.push({coords,...options});return this;},bindTooltip(){return this;},on(){return this;}};},circle(){return{addTo(){return this;}};}};`,
   ].join('\n') });
   const evaluate = async expression => {
     const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
@@ -109,6 +113,10 @@ try {
   const changeSelect = (index, value) => evaluate("(()=>{const el=document.querySelectorAll('select')[" + index + "];el.value=" + JSON.stringify(value) + ";el.dispatchEvent(new Event('change',{bubbles:true}));})()");
   const click = selector => evaluate("(()=>{const el=document.querySelector(" + JSON.stringify(selector) + ");if(!el)throw new Error('Missing '+ " + JSON.stringify(selector) + ");el.focus();el.click();})()");
   const body = () => evaluate('document.body.textContent');
+  const escape = async () => {
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+  };
 
   await go('route');
   await changeSelect(1, '12'); await changeSelect(3, '9'); await changeSelect(4, 'single');
@@ -174,14 +182,39 @@ try {
   await waitFor("document.querySelectorAll('select')[0].value==='Taipa' && document.querySelectorAll('select')[1].value==='1'");
   console.log('PASS reminders only when enabled, exactly-once delivery and geolocation fallback');
 
+  // Saving inside the lead window must wait for the user's permission answer.
+  await evaluate('Notification.permission="default";window.__permissionDelay=true;window.__notifications=[]');
+  await click('button[aria-label="Set reminder"]');
+  await waitFor('typeof window.__resolvePermission==="function"');
+  await delay(1300);
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("lrt-reminders")).length'), 1);
+  assert.equal(await evaluate('window.__notifications.length'), 0);
+  await evaluate('window.__resolvePermission("granted")');
+  await waitFor('window.__notifications.length===1');
+  await waitFor('JSON.parse(localStorage.getItem("lrt-reminders")).length===0');
+  await delay(1100);
+  assert.equal(await evaluate('window.__notifications.length'), 1);
+  console.log('PASS delayed notification permission retains and delivers a due reminder once');
+
+  // Manual station choice must move the map, independently of the blue GPS marker.
+  await waitFor('window.__maps.length>0');
+  await changeSelect(0, 'Hengqin'); await changeSelect(1, '15');
+  await waitFor('JSON.stringify(window.__maps.at(-1).center)===' + JSON.stringify(JSON.stringify([stations[14].coords.lat, stations[14].coords.lon])));
+  await evaluate('window.__geoFail=false;window.__geoCoords={latitude:38.72,longitude:-9.14,accuracy:10}');
+  await click('button[aria-label="Locating..."]');
+  await waitFor('window.__maps.at(-1).markers.some(marker=>marker.fillColor==="#2563eb" && marker.coords[0]===38.72)');
+  assert.deepEqual(await evaluate('window.__maps.at(-1).center'), [22.183645, 113.529448]);
+  console.log('PASS station selection and outside-Macau fallback recenter the map correctly');
+
   const simultaneous = getStationArrivals('2', 3, initial).map(entry => ({
     id: '2:' + entry.id, stationId: '2', directionId: entry.id, leadMinutes: 15,
     repeat: 'once', createdAt: initial, targetDeparture: entry.departures[0], lastDeparture: null,
   }));
-  await evaluate('localStorage.setItem("lrt-reminders",' + JSON.stringify(JSON.stringify(simultaneous)) + ')');
   await go('station/2');
   await evaluate('Notification.permission="denied"');
+  await evaluate('localStorage.setItem("lrt-reminders",' + JSON.stringify(JSON.stringify(simultaneous)) + ')');
   await waitFor('JSON.parse(localStorage.getItem("lrt-reminders")).length===0');
+  await waitFor('document.querySelector("[role=status]")?.textContent.includes("Ocean:")');
   const combinedNotice = await evaluate('document.querySelector("[role=status]").textContent');
   assert.equal(combinedNotice.split('Ocean:').length, 3);
   assert.equal(await evaluate('window.__notifications.length'), 0);
@@ -189,7 +222,7 @@ try {
 
   await go('station');
   await click('button[aria-label^="Barra:"]');
-  await waitFor("document.querySelector('[role=dialog]')");
+  await waitFor("document.querySelector('[role=dialog] img')?.naturalWidth>0");
   await click('button[aria-label="Zoom in"]');
   await waitFor("document.querySelector('[role=dialog] img').style.transform.includes('scale(1.5)')");
   const bounds = await evaluate("(()=>{const r=document.querySelector('[role=dialog] img').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};})()");
@@ -197,8 +230,9 @@ try {
   await mouse('mousePressed', bounds.x, bounds.y, {button:'left',clickCount:1});
   await mouse('mouseMoved', bounds.x+40, bounds.y+20, {button:'left',buttons:1});
   await mouse('mouseReleased', bounds.x+40, bounds.y+20, {button:'left',clickCount:1});
+  await waitFor(`!document.querySelector('[role=dialog] img').style.transform.includes('translate(0px, 0px)')`);
   const transform = await evaluate("document.querySelector('[role=dialog] img').style.transform");
-  assert.ok(!transform.includes('translate(0px, 0px)'), JSON.stringify({ bounds, transform, viewport: await evaluate('({width:innerWidth,height:innerHeight})') }));
+  assert.ok(!transform.includes('translate(0px, 0px)'), JSON.stringify({bounds, transform, viewport: await evaluate('({width:innerWidth,height:innerHeight,image:document.querySelector("[role=dialog] img").getBoundingClientRect().toJSON(),iw:document.querySelector("[role=dialog] img").clientWidth,ih:document.querySelector("[role=dialog] img").clientHeight,container:document.querySelector("[role=dialog] img").parentElement.getBoundingClientRect().toJSON()})') }));
   await click('button[aria-label="Reset zoom"]');
   for (let i=0;i<2;i++) {
     await mouse('mousePressed', bounds.x, bounds.y, {button:'left',clickCount:1});
@@ -209,9 +243,89 @@ try {
   await cdp('Input.dispatchTouchEvent', {type:'touchMove',touchPoints:[{x:bounds.x-10,y:bounds.y,id:1},{x:bounds.x+10,y:bounds.y,id:2}]});
   await cdp('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
   assert.ok(!/NaN|Infinity/.test(await evaluate("document.querySelector('[role=dialog] img').style.transform")));
-  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await escape();
   await waitFor("!document.querySelector('[role=dialog]')");
   assert.ok(await evaluate('document.activeElement.tagName==="BUTTON"'));
+  // Page navigation must dismiss an image opened on the previous route.
+  await click('button[aria-label^="Barra:"]');
+  await waitFor("document.querySelector('[role=dialog] img')");
+  await evaluate('window.dispatchEvent(new PopStateEvent("popstate",{state:history.state}))');
+  await waitFor("!document.querySelector('[role=dialog]')");
+
+  // Failed remote images must offer a localized retry instead of an empty viewer.
+  await go('station/1');
+  await click('button[aria-label^="Barra:"]');
+  await waitFor("document.querySelector('[role=dialog] img')");
+  await evaluate("document.querySelector('[role=dialog] img').dispatchEvent(new Event('error'))");
+  await waitFor("document.querySelector('[role=dialog] [role=alert]')");
+  await click('[role=dialog] [role=alert] button');
+  await waitFor("document.querySelector('[role=dialog] img')?.naturalWidth>0");
+  await escape();
+  await waitFor("!document.querySelector('[role=dialog]')");
+  console.log('PASS image navigation cleanup and load-failure retry');
+
+  // A storage update from another tab must refresh Settings without overwriting it.
+  await go('my');
+  const externalRules = ['1', '2'].map(stationId => {
+    const entry = getStationArrivals(stationId, 3, initial)[0];
+    return { id: stationId+':'+entry.id, stationId, directionId: entry.id, leadMinutes: 1,
+      repeat: 'weekdays', createdAt: initial, targetDeparture: entry.departures[0], lastDeparture: null };
+  });
+  await evaluate('(()=>{const raw='+JSON.stringify(JSON.stringify(externalRules))+';localStorage.setItem("lrt-reminders",raw);window.dispatchEvent(new StorageEvent("storage",{key:"lrt-reminders",newValue:raw,storageArea:localStorage}));})()');
+  await waitFor(`document.querySelectorAll('button[aria-label^="Cancel reminder"]').length===2`);
+  await click('button[aria-label^="Cancel reminder"]');
+  await waitFor('JSON.parse(localStorage.getItem("lrt-reminders")).length===1');
+  assert.equal(await evaluate('JSON.parse(localStorage.getItem("lrt-reminders"))[0].stationId'), '2');
+  console.log('PASS cross-tab reminder refresh and cancellation preserve unrelated rules');
+
+  // The last train can leave while the reminder form is open.
+  await go('station/1');
+  const lastTrain = Date.parse('2026-09-07T' + getStationServiceHours('1').mon_thu.last + ':00+08:00');
+  await evaluate('window.__testNow=' + (lastTrain - 120000));
+  await delay(1100);
+  assert.ok(!(await evaluate("document.querySelector('[role=tabpanel]').textContent")).includes('Next: -'));
+  await click('[role=tabpanel] button');
+  await waitFor('document.querySelector("dialog")?.open');
+  await evaluate('window.__testNow=' + (lastTrain + 60000));
+  await click('dialog button[type=submit]');
+  await waitFor('document.querySelector("dialog [role=alert]")');
+  assert.ok(await evaluate('document.querySelector("dialog").open'));
+  await escape();
+  await waitFor('!document.querySelector("dialog")');
+  console.log('PASS last-train display and visible in-dialog reminder failure');
+
+  // Both the hero and surrounding map must be keyboard operable.
+  await go('station/1');
+  await evaluate(`document.querySelector('button[aria-label^="Barra:"]').focus()`);
+  assert.equal(await evaluate('document.activeElement.tagName'), 'BUTTON');
+  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+  await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await waitFor(`document.querySelector('[role=dialog] img')?.src.endsWith('Barra.jpg')`);
+  await escape();
+  await waitFor("!document.querySelector('[role=dialog]')");
+  await evaluate(`Array.from(document.querySelectorAll('[role=tab]')).find(el=>el.textContent==='Area').click()`);
+  await evaluate(`document.querySelector('button[aria-label^="Barra Street Map:"]').focus()`);
+  assert.equal(await evaluate('document.activeElement.tagName'), 'BUTTON');
+  await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13,text:'\r'});
+  await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
+  await waitFor(`document.querySelector('[role=dialog] img')?.src.includes('station_ST12.png')`);
+  await escape();
+  await waitFor("!document.querySelector('[role=dialog]')");
+  console.log('PASS keyboard activation opens the correct hero and surrounding photo');
+
+  await evaluate('localStorage.setItem("macao-lrt-language","pt")');
+  for (const viewport of [{width:390,height:844}, {width:820,height:1180}, {width:1440,height:900}]) {
+    await cdp('Emulation.setDeviceMetricsOverride', {...viewport,deviceScaleFactor:1,mobile:viewport.width<1000});
+    for (const path of ['', 'route', 'fare', 'station', 'station/1', 'my']) {
+      await go(path);
+      const overflow = await evaluate(`Array.from(document.querySelectorAll('nav a,select,input,[role=tab]')).filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&(r.left < -1 || r.right>innerWidth+1);}).map(el=>({tag:el.tagName,label:el.textContent.slice(0,80),left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,width:innerWidth}))`);
+      assert.deepEqual(overflow, [], 'Controls must fit: '+path+' at '+viewport.width);
+    }
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride');
+  await evaluate('localStorage.setItem("macao-lrt-language","en")');
+  console.log('PASS Portuguese controls fit phone, tablet and desktop viewports');
+
   await go('station/not-a-station');
   await waitFor("location.pathname==='/lrt-web-app/station'");
   await evaluate('localStorage.setItem("macao-lrt-language","invalid")');

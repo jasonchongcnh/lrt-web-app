@@ -8,9 +8,11 @@ export function validReminders(value) {
   return value.filter((item) => item && typeof item.id === 'string'
     && typeof item.stationId === 'string' && Object.hasOwn(STATION_DIRECTIONS, item.stationId)
     && STATION_DIRECTIONS[item.stationId].some((direction) => direction.id === item.directionId)
+    && item.id === `${item.stationId}:${item.directionId}`
     && LEAD_TIMES.includes(item.leadMinutes) && REPEATS.includes(item.repeat)
     && Number.isFinite(item.createdAt)
-    && (item.targetDeparture == null || Number.isFinite(item.targetDeparture))
+    && (item.repeat === 'once' ? Number.isFinite(item.targetDeparture)
+      : item.targetDeparture == null || Number.isFinite(item.targetDeparture))
     && (item.lastDeparture == null || Number.isFinite(item.lastDeparture)));
 }
 

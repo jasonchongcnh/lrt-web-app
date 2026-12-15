@@ -56,6 +56,16 @@ test('only saved, valid directions and options can become reminders', () => {
   assert.deepEqual(validReminders([reminder]), [reminder]);
 });
 
+test('one-time reminders require a departure and their canonical station/direction identity', () => {
+  assert.deepEqual(validReminders([
+    { ...reminder, targetDeparture: null },
+    { ...reminder, targetDeparture: undefined },
+    { ...reminder, id: 'different-rule' },
+  ]), []);
+  assert.deepEqual(validReminders([{ ...reminder, repeat: 'weekdays', targetDeparture: null }]),
+    [{ ...reminder, repeat: 'weekdays', targetDeparture: null }]);
+});
+
 test('a one-time reminder is tied to its chosen train and threshold', () => {
   assert.ok(reminderOccurrence(reminder, arrivals, now, day));
   assert.equal(reminderOccurrence({ ...reminder, leadMinutes: 1 }, arrivals, departure - 2 * 60_000, day), null);

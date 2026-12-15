@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ReminderContext } from './reminders';
 import { useLanguage } from './language';
 import { getStationArrivals } from '../lib/arrivals';
@@ -7,26 +7,23 @@ import { getServiceDay } from '../lib/service';
 import { stations } from '../lib/data';
 import { getName } from '../lib/utils';
 import { extraText } from '../lib/extraText';
+import { createPreferenceStore } from '../hooks/preferences';
 
 const STORAGE_KEY = 'lrt-reminders';
-function readReminders() {
-  try { return validReminders(JSON.parse(localStorage.getItem(STORAGE_KEY))); }
-  catch { return []; }
-}
+const reminderStore = createPreferenceStore(STORAGE_KEY, [], value => Object.freeze(validReminders(value)));
+const sameRule = (left, right) => Boolean(right) &&
+  ['id', 'createdAt', 'repeat', 'leadMinutes', 'targetDeparture', 'lastDeparture'].every(key => left[key] === right[key]);
 
 export function ReminderProvider({ children }) {
   const { language, t } = useLanguage();
-  const [reminders, setReminders] = useState(readReminders);
+  const reminders = useSyncExternalStore(reminderStore.subscribe, reminderStore.getSnapshot, reminderStore.getServerSnapshot);
   const [notice, setNotice] = useState(null);
   const delivered = useRef(new Set());
+  const permissionRequest = useRef(null);
   const showNotice = useCallback((message) => setNotice({ message }), []);
-  useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(reminders)); }
-    catch { /* Browser storage can be disabled; reminders still work in this tab. */ }
-  }, [reminders]);
 
   const removeReminder = useCallback((id) => {
-    setReminders((previous) => previous.filter((reminder) => reminder.id !== id));
+    reminderStore.setValue((previous) => previous.filter((reminder) => reminder.id !== id));
   }, []);
   const addReminder = useCallback((options) => {
     const createdAt = Date.now();
@@ -38,10 +35,20 @@ export function ReminderProvider({ children }) {
     const id = `${options.stationId}:${options.directionId}`;
     const reminder = { ...options, id, createdAt, targetDeparture: entry.departures[0], lastDeparture: null };
     if (!validReminders([reminder]).length) return false;
-    setReminders((previous) => [...previous.filter((item) => item.id !== id), reminder]);
+    // A newly saved reminder is a new request, even if the clock has not
+    // advanced since an earlier reminder for this same train was consumed.
+    for (const key of delivered.current) {
+      if (key.startsWith(id + ':')) delivered.current.delete(key);
+    }
+    reminderStore.setValue((previous) => [...previous.filter((item) => item.id !== id), reminder]);
     showNotice(extraText(language, 'reminder_saved'));
-    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-      try { Promise.resolve(Notification.requestPermission()).catch(() => 'denied'); }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default' && !permissionRequest.current) {
+      try {
+        const request = Promise.resolve(Notification.requestPermission());
+        permissionRequest.current = request;
+        const settled = () => { if (permissionRequest.current === request) permissionRequest.current = null; };
+        request.then(settled, settled);
+      }
       catch { /* The in-app notice remains available if this browser cannot request permission. */ }
     }
     return true;
@@ -49,11 +56,18 @@ export function ReminderProvider({ children }) {
 
   useEffect(() => {
     const check = () => {
+      // Let the permission request initiated by Save finish before consuming a
+      // due reminder. Otherwise answering Allow after the next tick loses it.
+      if (permissionRequest.current) return;
       const now = Date.now();
       const handled = new Map();
       const expired = new Set();
       const messages = [];
-      for (const reminder of reminders) {
+      // Read current storage, including writes in another tab that have not
+      // yet dispatched their asynchronous storage event to this tab.
+      const checked = reminderStore.getSnapshot();
+      const checkedRules = new Map(checked.map(reminder => [reminder.id, reminder]));
+      for (const reminder of checked) {
         if (reminder.repeat === 'once' && reminder.targetDeparture < Math.floor(now / 60_000) * 60_000) {
           expired.add(reminder.id);
           continue;
@@ -77,9 +91,13 @@ export function ReminderProvider({ children }) {
       }
       if (messages.length) setNotice({ message: messages.join('\n') });
       if (handled.size || expired.size) {
-        setReminders((previous) => previous
-          .filter((item) => !expired.has(item.id) && !(handled.has(item.id) && item.repeat === 'once'))
-          .map((item) => handled.has(item.id) ? { ...item, lastDeparture: handled.get(item.id) } : item));
+        reminderStore.setValue((previous) => previous
+          // A different tab can replace a rule while this check is running.
+          // Acknowledging the old train must not consume that newer request.
+          .filter((item) => !sameRule(item, checkedRules.get(item.id)) ||
+            (!expired.has(item.id) && !(handled.has(item.id) && item.repeat === 'once')))
+          .map((item) => handled.has(item.id) && sameRule(item, checkedRules.get(item.id))
+            ? { ...item, lastDeparture: handled.get(item.id) } : item));
       }
     };
     const timer = setInterval(check, 1000);
@@ -88,7 +106,7 @@ export function ReminderProvider({ children }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', check);
     };
-  }, [reminders, language, t]);
+  }, [language, t]);
 
   return (
     <ReminderContext.Provider value={{ reminders, addReminder, removeReminder, showNotice }}>

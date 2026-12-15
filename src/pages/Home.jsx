@@ -29,6 +29,8 @@ export default function Home() {
   const [geo, setGeo] = useState({ phase: 'loading', location: null, accuracy: null, noNearby: false });
   const [mapUnavailable, setMapUnavailable] = useState(false);
   const mapRef = useRef(null);
+  const leafletMapRef = useRef(null);
+  const selectedStationRef = useRef('1');
   const requestRef = useRef(0);
   const mountedRef = useRef(false);
   const nearbyStation = stations.find((station) => station.id === selection.stationId);
@@ -78,19 +80,28 @@ export default function Home() {
   }, [requestGeolocation]);
 
   useEffect(() => {
+    selectedStationRef.current = selection.stationId;
+    const station = stations.find((item) => item.id === selection.stationId);
+    if (station && leafletMapRef.current) {
+      leafletMapRef.current.setView([station.coords.lat, station.coords.lon], leafletMapRef.current.getZoom());
+    }
+  }, [selection.stationId]);
+
+  useEffect(() => {
     let map;
     const initialize = () => {
       if (map || !window.L || !mapRef.current) return;
       setMapUnavailable(false);
-      const center = geo.location || stations[0].coords;
+      const center = (stations.find((station) => station.id === selectedStationRef.current) || stations[0]).coords;
       map = window.L.map(mapRef.current).setView([center.lat, center.lon], 15);
+      leafletMapRef.current = map;
       window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
       }).addTo(map);
       if (geo.location) {
-        window.L.circleMarker([center.lat, center.lon], { radius: 9, color: '#fff', fillColor: '#2563eb', fillOpacity: 1 })
+        window.L.circleMarker([geo.location.lat, geo.location.lon], { radius: 9, color: '#fff', fillColor: '#2563eb', fillOpacity: 1 })
           .addTo(map).bindTooltip(t('home_your_location'));
-        if (geo.accuracy) window.L.circle([center.lat, center.lon], { radius: geo.accuracy, weight: 1 }).addTo(map);
+        if (geo.accuracy) window.L.circle([geo.location.lat, geo.location.lon], { radius: geo.accuracy, weight: 1 }).addTo(map);
       }
       stations.forEach((station) => {
         window.L.circleMarker([station.coords.lat, station.coords.lon], {
@@ -108,6 +119,7 @@ export default function Home() {
       clearTimeout(timer);
       script?.removeEventListener('load', initialize);
       map?.remove();
+      if (leafletMapRef.current === map) leafletMapRef.current = null;
     };
   }, [geo.location, geo.accuracy, language, t, selectStation]);
 
@@ -130,7 +142,7 @@ export default function Home() {
         {!getServiceDay(now).calendarKnown && <p role="status" className="mb-3 text-xs text-yellow-100">{extraText(language, 'calendar_unknown')}</p>}
         <div className="bg-white/10 rounded-2xl p-4 border border-white/20">
           <h2 className="flex items-center text-sm mb-3"><MapPin size={16} className="mr-2" />{getName(nearbyStation.name, language)}</h2>
-          <div className="h-48 rounded-xl overflow-hidden relative bg-slate-200 mb-4">
+          <div className="h-48 rounded-xl overflow-hidden relative isolate bg-slate-200 mb-4">
             <div ref={mapRef} className="h-full w-full" />
             <Button type="button" size="icon" aria-label={t('home_locating')} disabled={geo.phase === 'loading'} onClick={requestGeolocation}
               className="absolute top-3 right-3 bg-white text-blue-600 z-[1000]"><MapPin size={18} /></Button>

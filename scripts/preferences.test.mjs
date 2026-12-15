@@ -58,3 +58,13 @@ test('preferences remain usable when browser storage is disabled', () => withSto
   store.setValue(previous => [...previous, '8']);
   assert.deepEqual(store.getSnapshot(), ['7', '8']);
 }));
+
+test('an action merges fresh cross-tab data before the storage event arrives', () => withStorage(({ values }) => {
+  const store = createPreferenceStore('saved', [], normalize);
+  store.setValue(['1']);
+  // Another tab has committed a change, but this tab's storage event is queued.
+  values.set('saved', JSON.stringify(['1', '15']));
+  store.setValue(previous => previous.filter(id => id !== '1'));
+  assert.deepEqual(store.getSnapshot(), ['15']);
+  assert.deepEqual(JSON.parse(values.get('saved')), ['15']);
+}));

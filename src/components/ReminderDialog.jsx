@@ -11,6 +11,7 @@ export default function ReminderDialog({ stationId, direction, onClose }) {
   const { addReminder } = useReminders();
   const [leadMinutes, setLeadMinutes] = useState(1);
   const [repeat, setRepeat] = useState('once');
+  const [saveFailed, setSaveFailed] = useState(false);
   const dialogRef = useRef(null);
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -27,6 +28,7 @@ export default function ReminderDialog({ stationId, direction, onClose }) {
       <form onSubmit={(event) => {
         event.preventDefault();
         if (addReminder({ stationId, directionId: direction.id, leadMinutes, repeat })) onClose();
+        else setSaveFailed(true);
       }} className="space-y-5">
         <h2 id="reminder-title" className="text-lg font-bold">{t('reminder_title')}</h2>
         <p className="text-sm">{getName(direction.direction, language)}</p>
@@ -43,6 +45,7 @@ export default function ReminderDialog({ stationId, direction, onClose }) {
           </select>
         </label>
         <p className="text-xs text-slate-500">{extraText(language, 'reminder_scope')}</p>
+        {saveFailed && <p role="alert" className="text-sm text-red-600">{extraText(language, 'reminder_no_train')}</p>}
         <div className="flex gap-3">
           <Button type="button" variant="outline" onClick={onClose}>{t('reminder_cancel')}</Button>
           <Button type="submit" className="flex-1 bg-blue-600">{t('reminder_save')}</Button>

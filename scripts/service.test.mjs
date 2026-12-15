@@ -4,6 +4,7 @@ import { getServiceDay, isWithinServiceHours } from '../src/lib/service.js';
 import { isCalendarKnown, isPublicHoliday } from '../src/lib/holidays.js';
 import { translations } from '../src/lib/translations.js';
 import { getNextBarraArrivals, getNextAirportArrivals } from '../src/lib/timetable.js';
+import { getStationArrivals } from '../src/lib/arrivals.js';
 
 test('official public holidays cover 2026 and 2027 without public-employee rest days', () => {
   assert.equal(isCalendarKnown(2026), true);
@@ -60,6 +61,21 @@ test('arrival getters accept an explicit clock for stable countdowns and reminde
   const after = getNextAirportArrivals('Barra', 2, Date.parse('2026-09-07T08:01:00+08:00'));
   if (before[0] > 0) assert.equal(after[0], before[0] - 1);
   assert.equal(getNextBarraArrivals(0, Date.parse('2026-09-07T06:30:00+08:00')), null);
+});
+
+test('station arrival clocks accept equivalent ISO, Date and numeric timestamps without invalid departures', () => {
+  const clock = Date.parse('2026-09-07T06:30:29.900+08:00');
+  const expected = getStationArrivals('1', 2, clock);
+  assert.deepEqual(expected[0].departures, [
+    Date.parse('2026-09-07T06:30:00+08:00'),
+    Date.parse('2026-09-07T06:40:00+08:00'),
+  ]);
+  for (const input of [new Date(clock), '2026-09-07T06:30:29.900+08:00',
+    '2026-09-06T22:30:29.900Z', '2026-09-06T15:30:29.900-07:00']) {
+    const arrivals = getStationArrivals('1', 2, input);
+    assert.deepEqual(arrivals, expected);
+    assert.ok(arrivals.every(entry => entry.departures.every(Number.isFinite)));
+  }
 });
 
 test('all four locales provide the same nonempty translation keys', () => {

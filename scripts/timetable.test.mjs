@@ -246,3 +246,11 @@ test('service hours cover every platform at all 15 stations, including extended 
   }
   assert.deepEqual(timetable.getStationServiceHours('unknown'), { mon_thu: null, fri: null, weekend: null });
 });
+
+test('unknown inherited object keys cannot be mistaken for station schedules', () => {
+  for (const stationId of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    assert.deepEqual(timetable.getStationServiceHours(stationId), {
+      mon_thu: null, fri: null, weekend: null,
+    }, stationId);
+  }
+});

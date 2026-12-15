@@ -67,7 +67,7 @@ are kept in this browser; browser notifications require permission requested
 when a reminder is saved. An in-app message works without OS notifications.
 
 `npm run test:browser` uses an installed Chromium browser (Chrome/Edge on Windows,
-Chrome/Chromium on Linux; set `BROWSER_PATH` for another executable). It checks
+Chrome/Chromium on Linux, Chrome/Edge on macOS; set `BROWSER_PATH` for another executable). It checks
 the production build using local assets and mocked geolocation, time, and
 notifications, without contacting external services.
 

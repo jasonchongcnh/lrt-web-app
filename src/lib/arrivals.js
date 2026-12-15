@@ -28,9 +28,12 @@ const platformLabel = { en: 'Platform', zh: '月台', 'zh-CN': '月台', pt: 'Pl
 
 export function getStationArrivals(stationId, count = 3, now = Date.now()) {
   const definitions = Object.hasOwn(STATION_DIRECTIONS, stationId) ? STATION_DIRECTIONS[stationId] : [];
+  // Match the service-day helper's accepted clock inputs. Dividing an ISO
+  // timestamp string directly would turn otherwise valid departures into NaN.
+  const timestamp = new Date(now).getTime();
   return definitions.map((definition) => {
     const destination = stations.find((station) => station.id === definition.destination);
-    const times = timetable[definition.getter](...definition.args, count, now) || [];
+    const times = timetable[definition.getter](...definition.args, count, timestamp) || [];
     const direction = Object.fromEntries(Object.entries(platformLabel).map(([language, label]) => [
       language, `${destination.name[language]} (${label} ${definition.platform})`,
     ]));
@@ -39,7 +42,7 @@ export function getStationArrivals(stationId, count = 3, now = Date.now()) {
       stationId,
       direction,
       times,
-      departures: times.map((minutes) => Math.floor(now / 60_000) * 60_000 + minutes * 60_000),
+      departures: times.map((minutes) => Math.floor(timestamp / 60_000) * 60_000 + minutes * 60_000),
       status: times.length ? '' : 'Out of Service',
     };
   });

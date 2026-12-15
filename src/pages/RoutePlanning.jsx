@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { getName } from '../lib/utils';
+import FarePaymentNotice from '../components/FarePaymentNotice';
 import { useLanguage } from '../contexts/language';
 import { stations } from '../lib/data';
 import { LINES, calculateFare, planRoute } from '../lib/routes';
@@ -33,9 +34,9 @@ const RoutePlanning = () => {
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 md:col-span-1">
-              <label className="text-xs text-slate-500 mb-1 block">{t('route_from_station')}</label>
+              <label htmlFor="route-origin-station" className="text-xs text-slate-500 mb-1 block">{t('route_from_station')}</label>
               <div className="mb-2">
-                <select value={fromLine} onChange={(e)=>{ 
+                <select aria-label={`${t('route_from_station')}, ${t('home_select_line')}`} value={fromLine} onChange={(e)=>{
                   const key = e.target.value; 
                   setFromLine(key); 
                   const first = LINES[key][0]; 
@@ -44,7 +45,7 @@ const RoutePlanning = () => {
                   {Object.keys(LINES).map(k => (<option key={k} value={k}>{lineName(k)}</option>))}
                 </select>
               </div>
-              <select value={fromStation} onChange={(e)=>setFromStation(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
+              <select id="route-origin-station" value={fromStation} onChange={(e)=>setFromStation(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
                 {LINES[fromLine].map(id => {
                   const s = stations.find(x=>x.id===id);
                   return <option key={id} value={id}>{s?getName(s.name, language):id}</option>;
@@ -52,9 +53,9 @@ const RoutePlanning = () => {
               </select>
             </div>
             <div className="col-span-2 md:col-span-1">
-              <label className="text-xs text-slate-700 mb-1 block">{t('route_to_station')}</label>
+              <label htmlFor="route-destination-station" className="text-xs text-slate-700 mb-1 block">{t('route_to_station')}</label>
               <div className="mb-2">
-                <select value={toLine} onChange={(e)=>{ 
+                <select aria-label={`${t('route_to_station')}, ${t('home_select_line')}`} value={toLine} onChange={(e)=>{
                   const key = e.target.value; 
                   setToLine(key); 
                   const last = LINES[key][LINES[key].length-1]; 
@@ -63,7 +64,7 @@ const RoutePlanning = () => {
                   {Object.keys(LINES).map(k => (<option key={k} value={k}>{lineName(k)}</option>))}
                 </select>
               </div>
-              <select value={toStation} onChange={(e)=>setToStation(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
+              <select id="route-destination-station" value={toStation} onChange={(e)=>setToStation(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
                 {LINES[toLine].map(id => {
                   const s = stations.find(x=>x.id===id);
                   return <option key={id} value={id}>{s?getName(s.name, language):id}</option>;
@@ -73,13 +74,16 @@ const RoutePlanning = () => {
           </div>
           <div className="grid grid-cols-1">
             <div className="col-span-1">
-              <label className="text-xs text-slate-700 mb-1 block">{t('route_fare_type')}</label>
-              <select value={fareType} onChange={(e)=>setFareType(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
+              <label htmlFor="route-fare-type" className="text-xs text-slate-700 mb-1 block">{t('route_fare_type')}</label>
+              <select id="route-fare-type" value={fareType} onChange={(e)=>setFareType(e.target.value)} className="w-full h-12 rounded-xl border border-slate-200 px-3 bg-slate-50">
                 <option value="single">{t('fare_type_single')}</option>
                 <option value="stored">{t('fare_type_stored')}</option>
                 <option value="student">{t('fare_type_student')}</option>
                 <option value="free">{t('fare_type_free')}</option>
               </select>
+              <div className="mt-2">
+                <FarePaymentNotice />
+              </div>
             </div>
           </div>
           {route && (

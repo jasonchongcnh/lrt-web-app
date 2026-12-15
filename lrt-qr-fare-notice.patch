@@ -1,0 +1,97 @@
+--- a/src/lib/translations.js
++++ b/src/lib/translations.js
+@@ -138,6 +138,8 @@
+     fare_type_single: "Single Journey Tickets",
+     fare_type_stored: "General Electronic Prepaid Card | Macau Pass | Concessionary Single Journey Ticket",
+     fare_type_student: "Student Electronic Prepaid Card | Student Macau Pass",
++    fare_qr_notice: "From 21 December 2026, eligible local transit QR codes qualify for half fare at the new gates, but not for student, senior or disability concessions. Existing Macau Pass concessions are unchanged.",
++    fare_qr_source: "Official announcement",
+     fare_type_free: "Senior/Disabled Electronic Card | Senior/Disabled Macau Pass",
+     fare_tiered_fares: "Tiered Fares",
+     fare_stops_count: "≤{max} stops",
+@@ -319,6 +321,8 @@
+     fare_type_single: "一般單程票",
+     fare_type_stored: "一般電子預付卡 | 銷售版澳門通卡 | 特惠單程票",
+     fare_type_student: "學生電子預付卡 | 學生個人澳門通卡",
++    fare_qr_notice: "2026 年 12 月 21 日起，指定本地電子乘車碼可於新閘機享一般半價，但不適用於學生、長者及殘疾人士特惠。澳門通原有優惠維持不變。",
++    fare_qr_source: "官方公告",
+     fare_type_free: "長者/殘疾人士電子卡 | 長者/殘疾人士個人澳門通卡",
+     fare_tiered_fares: "分級票價",
+     fare_stops_count: "≤{max}站",
+@@ -496,6 +500,8 @@
+     fare_type_single: "Bilhetes Simples",
+     fare_type_stored: "Cartão Pré-pago Eletrónico Geral | Macau Pass | Bilhete Simples com Desconto",
+     fare_type_student: "Cartão Pré-pago Eletrónico para Estudantes | Macau Pass Pessoal de Estudante",
++    fare_qr_notice: "A partir de 21 de dezembro de 2026, os códigos QR locais de transporte elegíveis dão direito a meia tarifa nas novas portas de acesso, mas não aos descontos para estudantes, idosos ou pessoas com deficiência. Os benefícios do Macau Pass mantêm-se.",
++    fare_qr_source: "Comunicado oficial",
+     fare_type_free: "Cartão Eletrónico para Idosos/Pessoas com Deficiência | Macau Pass Pessoal para Idosos/Pessoas com Deficiência",
+     fare_tiered_fares: "Tarifas Escalonadas",
+     fare_stops_count: "≤{max} paragens",
+@@ -677,6 +683,8 @@
+     fare_type_single: "一般单程票",
+     fare_type_stored: "一般电子预付卡 | 销售版澳门通卡 | 特惠单程票",
+     fare_type_student: "学生电子预付卡 | 学生个人澳门通卡",
++    fare_qr_notice: "2026 年 12 月 21 日起，指定本地电子乘车码可在新闸机享受一般半价，但不适用于学生、长者及残疾人士特惠。澳门通原有优惠维持不变。",
++    fare_qr_source: "官方公告",
+     fare_type_free: "长者/残疾人士电子卡 | 长者/残疾人士个人澳门通卡",
+     fare_tiered_fares: "分级票价",
+     fare_stops_count: "≤{max}站",
+--- /dev/null
++++ b/src/components/FarePaymentNotice.jsx
+@@ -0,0 +1,19 @@
++import { useLanguage } from '../contexts/language';
++
++const FarePaymentNotice = () => {
++  const { t } = useLanguage();
++
++  return (
++    <p className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
++      {t('fare_qr_notice')}{' '}
++      <a
++        href="https://www.gov.mo/zh-hant/news/1288763/"
++        className="font-medium text-blue-700 underline underline-offset-2"
++      >
++        {t('fare_qr_source')}
++      </a>
++    </p>
++  );
++};
++
++export default FarePaymentNotice;
+--- a/src/pages/FareQuery.jsx
++++ b/src/pages/FareQuery.jsx
+@@ -1,6 +1,7 @@
+ import React, { useState } from 'react';
+ import { Info, Check } from 'lucide-react';
+ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
++import FarePaymentNotice from '../components/FarePaymentNotice';
+ import { useLanguage } from '../contexts/language';
+ import { FARE_BANDS, priceForBand } from '../lib/routes';
+ 
+@@ -72,6 +73,7 @@
+                    </button>
+                  ))}
+                </div>
++               <FarePaymentNotice />
+              </div>
+ 
+              <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl mt-2">
+--- a/src/pages/RoutePlanning.jsx
++++ b/src/pages/RoutePlanning.jsx
+@@ -1,5 +1,6 @@
+ import React, { useState } from 'react';
+ import { getName } from '../lib/utils';
++import FarePaymentNotice from '../components/FarePaymentNotice';
+ import { useLanguage } from '../contexts/language';
+ import { stations } from '../lib/data';
+ import { LINES, calculateFare, planRoute } from '../lib/routes';
+@@ -80,6 +81,9 @@
+                 <option value="student">{t('fare_type_student')}</option>
+                 <option value="free">{t('fare_type_free')}</option>
+               </select>
++              <div className="mt-2">
++                <FarePaymentNotice />
++              </div>
+             </div>
+           </div>
+           {route && (

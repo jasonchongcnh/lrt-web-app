@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Info, Check } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs';
+import FarePaymentNotice from '../components/FarePaymentNotice';
 import { useLanguage } from '../contexts/language';
 import { FARE_BANDS, priceForBand } from '../lib/routes';
 
@@ -64,7 +65,7 @@ const FareQuery = () => {
                    { id:'student', label: t('fare_type_student') },
                    { id:'free', label: t('fare_type_free') },
                  ].map(type => (
-                   <button key={type.id} onClick={()=>setFareType(type.id)} className={`p-3 rounded-xl text-left border ${fareType===type.id?'border-blue-500 bg-blue-50':'border-slate-200 bg-white'}`}>
+                   <button type="button" key={type.id} aria-pressed={fareType===type.id} onClick={()=>setFareType(type.id)} className={`p-3 rounded-xl text-left border ${fareType===type.id?'border-blue-500 bg-blue-50':'border-slate-200 bg-white'}`}>
                      <div className="flex items-center justify-between">
                        <span className="font-medium text-slate-900 text-sm">{type.label}</span>
                        {fareType===type.id && <Check className="w-4 h-4 text-blue-600 shrink-0 ml-2" />}
@@ -72,6 +73,7 @@ const FareQuery = () => {
                    </button>
                  ))}
                </div>
+               <FarePaymentNotice />
              </div>
 
              <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl mt-2">

@@ -156,7 +156,7 @@ export const getStationServiceHours = (stationId) => {
     '15': [hengqinToLotusTimetable]
   };
 
-  const timetables = data[stationId] || [];
+  const timetables = Object.hasOwn(data, stationId) ? data[stationId] : [];
   const results = timetables.map(getFirstLastTimes);
   
   // Aggregate to find the overall earliest and latest

@@ -66,14 +66,15 @@ const StationDetails = () => {
   return (
     <div className="bg-white min-h-screen pb-20 relative">
       {/* Header Image Area */}
-      <div className="relative h-56 w-full group cursor-pointer overflow-hidden" onClick={() => showImage(
-        station.image,
-        getName(station.name, language)
-      )}>
+      <div className="relative h-56 w-full group overflow-hidden">
+        <button type="button" className="absolute inset-0 w-full h-full cursor-pointer"
+          aria-label={`${getName(station.name, language)}: ${t('station_click_to_zoom')}`}
+          onClick={() => showImage(station.image, getName(station.name, language))}>
         <img src={station.image} alt={getName(station.name, language)} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
         <div className="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors flex items-center justify-center">
           <ZoomIn className="text-white opacity-0 group-hover:opacity-100 w-10 h-10 drop-shadow-lg" />
         </div>
+        </button>
         <div className="absolute top-0 left-0 right-0 p-4 pt-10 flex justify-between items-start bg-gradient-to-b from-black/60 to-transparent z-10">
           <Button aria-label={t('nav_station')} variant="ghost" size="icon" className="text-white hover:bg-white/20 rounded-full" onClick={(e) => {
             e.stopPropagation();
@@ -88,7 +89,7 @@ const StationDetails = () => {
             <Star className="w-6 h-6" fill={isFavorite ? 'currentColor' : 'none'} />
           </Button>
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent z-10">
+        <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent z-10 pointer-events-none">
           <div className="flex items-end justify-between">
             <div>
               <h1 className="text-2xl font-bold text-white">{getName(station.name, language)}</h1>
@@ -155,11 +156,11 @@ const StationDetails = () => {
                               <span className="text-2xl font-bold text-slate-900">{entry.times[0] ?? '-'}</span>
                               <span className="text-sm text-slate-500">{t('home_min')}</span>
                             </div>
-                            <div className="flex items-center mt-1 space-x-2">
+                            {entry.times.length > 1 && <div className="flex items-center mt-1 space-x-2">
                               <span className="text-xs text-slate-400">
                                 {t('station_next')}: {entry.times[1] ?? '-'} {t('home_min')}{entry.times[2] ? `, ${entry.times[2]} ${t('home_min')}` : ''}
                               </span>
-                            </div>
+                            </div>}
                           </>
                         )}
                       </div>
@@ -249,8 +250,8 @@ const StationDetails = () => {
                    {/* Image interface */}
                    <div className="space-y-4">
                       {id === '1' ? (
-                        <div 
-                          className="w-auto bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2024/station_ST12.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -273,10 +274,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '2' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST13.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -299,10 +300,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '3' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST14.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -325,10 +326,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '4' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST15.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -351,10 +352,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '5' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST16.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -377,10 +378,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '6' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST17.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -403,10 +404,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '7' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2024/Station_2024_DEC/Lotus_HQ_station.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -429,10 +430,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       )  : id === '8' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2024/station_st18A.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -455,10 +456,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '9' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST19.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -481,10 +482,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '10' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST20.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -507,10 +508,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '11' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST21.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -533,10 +534,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '12' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST22.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -559,10 +560,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '13' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2023/ST23.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -585,10 +586,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '14' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2024/station_st18B.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -611,10 +612,10 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ) : id === '15' ? (
-                        <div 
-                          className="w-full bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
+                        <button type="button" aria-label={`${getName(station.name, language)} ${t('station_street_map')}: ${t('station_click_to_zoom')}`}
+                          className="block w-full text-left bg-white rounded-xl overflow-hidden shadow-sm border border-slate-200 cursor-pointer group relative"
                           onClick={() => showImage(
                             "https://mlm.com.mo/images/stations/station_2024/STHQ.png",
                             `${getName(station.name, language)} ${t('station_street_map')}`
@@ -637,7 +638,7 @@ const StationDetails = () => {
                                 {t('station_click_to_zoom')}
                               </span>
                            </div>
-                        </div>
+                        </button>
                       ): (
                         <div className="aspect-video bg-slate-200 rounded-xl overflow-hidden flex items-center justify-center relative group border-2 border-dashed border-slate-300">
                            <div className="text-center p-6">
