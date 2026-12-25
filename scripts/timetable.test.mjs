@@ -5,7 +5,8 @@ import * as timetable from '../src/lib/timetable.js';
 
 // Keep this independent of the application's station/platform dispatch tables.
 // The fixture is a reviewed transcription of the archived official images.
-const fixtureUrl = new URL('./fixtures/2026-09/timetables.json', import.meta.url);
+const septemberFixtureUrl = new URL('./fixtures/2026-09/timetables.json', import.meta.url);
+const decemberTaipaFixtureUrl = new URL('./fixtures/2026-12/taipa-timetables.json', import.meta.url);
 const DAY_TYPES = ['mon_thu', 'fri', 'weekend'];
 const DIRECTIONS = [
   ['1', 'barraTimetable', 'getNextBarraArrivals', []],
@@ -126,7 +127,11 @@ function validateScheduleSet(data, label) {
 let fixture;
 let fixtureError;
 try {
-  fixture = JSON.parse(readFileSync(fixtureUrl, 'utf8'));
+  const september = JSON.parse(readFileSync(septemberFixtureUrl, 'utf8'));
+  const decemberTaipa = JSON.parse(readFileSync(decemberTaipaFixtureUrl, 'utf8'));
+  const branchNames = new Set(['seacPaiVanToHospitalTimetable', 'hospitalSPVPlatform3ToSeacPaiVanTimetable', 'lotusHengqinPlatform3ToHengqinTimetable', 'hengqinToLotusTimetable']);
+  assert.deepEqual(Object.keys(decemberTaipa).sort(), directionNames.filter(name => !branchNames.has(name)));
+  fixture = { ...Object.fromEntries(Object.entries(september).filter(([name]) => branchNames.has(name))), ...decemberTaipa };
 } catch (error) {
   fixtureError = error;
 }
@@ -138,7 +143,7 @@ test('all 28 exported directions contain valid chronological schedules', () => {
   validateScheduleSet(exportedSchedules, 'application');
 });
 
-test('all 84 schedules exactly match the archived September 2026 transcription', () => {
+test('all 84 schedules match December Taipa and September branch fixtures', () => {
   assert.ifError(fixtureError);
   validateScheduleSet(fixture, 'fixture');
   for (const name of directionNames) {
@@ -146,6 +151,16 @@ test('all 84 schedules exactly match the archived September 2026 transcription',
       assert.deepEqual(timetable[name][dayType], fixture[name][dayType], name + '/' + dayType);
     }
   }
+});
+
+// Spot checks transcribed directly from the December Barra/Airport source images.
+test('December Taipa peak and Friday after-midnight revisions', () => {
+  withClock('2027-01-04T08:03:00+08:00', -480, () => {
+    assert.deepEqual(timetable.getNextBarraArrivals(3), [1, 5, 9]);
+  });
+  withClock('2027-01-08T23:55:00+08:00', -480, () => {
+    assert.deepEqual(timetable.getNextAirportArrivals('Taipa', 3), [5, 11, 17]);
+  });
 });
 
 const SCENARIOS = [
